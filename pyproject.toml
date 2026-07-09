@@ -1,0 +1,17 @@
+[project]
+name = "zotero-utils"
+version = "0.1.0"
+description = "Utilities for the Zotero Web API"
+# Runs under the system /usr/bin/python3 (3.9) so launchd needs no pyenv.
+requires-python = ">=3.9"
+# zotero_mirror.py reads the local SQLite DB directly and needs only the stdlib.
+dependencies = []
+
+[dependency-groups]
+dev = ["ruff"]
+
+[tool.ruff]
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]

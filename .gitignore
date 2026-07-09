@@ -1,0 +1,17 @@
+# Claude Code personal instructions — private, not shared
+CLAUDE.local.md
+.claude/settings.local.json
+
+# Secrets
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+
+# Tooling caches
+.ruff_cache/
+.pytest_cache/
