@@ -1,6 +1,6 @@
 [project]
 name = "zotero-utils"
-version = "0.1.0"
+version = "0.1.1"
 description = "Utilities for the Zotero Web API"
 # Runs under the system /usr/bin/python3 (3.9) so launchd needs no pyenv.
 requires-python = ">=3.9"
