@@ -22,9 +22,10 @@
         <integer>0</integer>
     </dict>
 
-    <!-- Zotero creates .parentlock when it starts and removes it when it
-         quits, so watching it fires the mirror on both edges. The quit edge is
-         the useful one: by then any newly downloaded PDFs are settled on disk. -->
+    <!-- Zotero touches .parentlock when it starts and again when it quits (the
+         file itself persists across quits), so watching it fires the mirror on
+         both edges. Verified empirically; the quit edge is the useful one, since
+         by then any newly downloaded PDFs are settled on disk. -->
     <key>WatchPaths</key>
     <array>
         <string>/Users/lcandiot/Library/Application Support/Zotero/Profiles/5hri063j.default/.parentlock</string>

@@ -30,7 +30,8 @@ Standard library only — no dependencies.
 
 `launchd/com.lcandiot.zotero-mirror.plist` runs the mirror:
 
-- when Zotero starts and when it quits (via `WatchPaths` on Zotero's `.parentlock`)
+- when Zotero starts and when it quits (via `WatchPaths` on Zotero's `.parentlock`,
+  which Zotero touches on both events; the file itself is never deleted)
 - daily at 02:00 as a backstop; if the Mac is asleep, launchd runs it on wake
 
 Install:
