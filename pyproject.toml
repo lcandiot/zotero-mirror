@@ -1,9 +1,10 @@
 [project]
-name = "zotero-utils"
-version = "0.2.0"
-description = "Utilities for the Zotero Web API"
+name = "zotero-mirror"
+version = "0.3.0"
+description = "Mirror Zotero PDFs into a collection-shaped folder tree (e.g. for iCloud)"
 # Runs under the system /usr/bin/python3 (3.9) so launchd needs no pyenv.
 requires-python = ">=3.9"
+license = "MIT"
 # zotero_mirror.py reads the local SQLite DB directly and needs only the stdlib.
 dependencies = []
 

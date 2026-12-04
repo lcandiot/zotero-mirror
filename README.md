@@ -1,51 +1,70 @@
 # zotero-mirror
 
-Mirrors PDFs from Zotero's local storage into a collection-shaped folder tree
-under `~/Documents/Science/Literature/`, which iCloud syncs. This gives you
+Mirrors PDFs from Zotero's local storage into a folder tree shaped like your
+Zotero collections. Put that tree in an iCloud-synced folder (anything under
+`~/Documents` with iCloud Drive's "Desktop & Documents" on) and you get
 cloud-backed PDFs without paying for Zotero file storage — Zotero's metadata
 sync is free and unlimited, only file storage is not.
 
 ```
-~/Documents/Science/Literature/
+~/Documents/Zotero PDFs/
 ├── Geodynamics/       124 PDFs
 ├── Petrology/          79
 ├── Numerical Methods/  43
-├── Tectonics/          26
 ├── _Unfiled/           22   # PDFs in no Zotero collection
 └── ...
 ```
 
-## Usage
+## Requirements
+
+- macOS (the background job uses launchd; notifications use `osascript`)
+- Zotero desktop, with its data in the default `~/Zotero` or passed via `--zotero-data`
+- Python 3.9+ — the `/usr/bin/python3` that ships with macOS' command line tools
+  is enough. Standard library only, no dependencies.
+
+The script only ever reads Zotero's data; it never writes to the database or
+to Zotero's storage folder.
+
+## Setup
 
 ```sh
-python3 zotero_mirror.py              # mirror to the default destination
-python3 zotero_mirror.py --dry-run    # show what would be copied
-python3 zotero_mirror.py --dest DIR   # mirror somewhere else
-python3 zotero_mirror.py --prune      # list stale files (add --yes to delete)
+git clone https://github.com/lcandiot/zotero-mirror.git
+cd zotero-mirror
+python3 zotero_mirror.py --dry-run --dest ~/Documents/"Zotero PDFs"   # preview
+/usr/bin/python3 zotero_mirror.py --install --dest ~/Documents/"Zotero PDFs"   # run in background
 ```
 
-Standard library only — no dependencies.
+Use the system `/usr/bin/python3` for `--install`: the job keeps running
+whichever Python installed it, and a pyenv/venv/conda one can later vanish.
 
-## Scheduling
+`--install` writes `~/Library/LaunchAgents/zotero-mirror.plist` with your
+`--dest` and `--zotero-data`, finds your Zotero profile, and starts the job.
+It runs the mirror once straight away, then:
 
-`launchd/com.lcandiot.zotero-mirror.plist` runs the mirror:
-
-- when Zotero starts and when it quits (via `WatchPaths` on Zotero's `.parentlock`,
-  which Zotero touches on both events; the file itself is never deleted)
+- whenever Zotero starts or quits (it watches Zotero's `.parentlock`, which
+  Zotero touches on both)
 - daily at 02:00 as a backstop; if the Mac is asleep, launchd runs it on wake
 
-Install:
+You get a macOS notification when PDFs are copied or a run fails (a Focus mode
+hides the banner; it still lands in Notification Center). Each run logs to
+`~/Library/Logs/zotero-mirror.log`.
+
+Re-run `--install` to change locations, or after moving this folder or creating
+a new Zotero profile. To remove the job:
 
 ```sh
-cp launchd/com.lcandiot.zotero-mirror.plist ~/Library/LaunchAgents/
-launchctl bootstrap gui/$UID ~/Library/LaunchAgents/com.lcandiot.zotero-mirror.plist
+launchctl bootout gui/$UID/zotero-mirror
+rm ~/Library/LaunchAgents/zotero-mirror.plist
 ```
 
-Logs land in `~/Library/Logs/zotero-mirror.log`.
+## Manual use
 
-The plist hardcodes absolute paths, including the Zotero profile directory name
-(`ovo26vrv.default`). If you create a new Zotero profile, update the `WatchPaths`
-entry — otherwise the watch silently stops firing and only the 02:00 run remains.
+```sh
+python3 zotero_mirror.py --dest DIR           # mirror once
+python3 zotero_mirror.py --dest DIR --prune   # list stale files (add --yes to delete)
+```
+
+Without `--dest`, the destination is `~/Documents/Zotero PDFs`.
 
 ## How it works
 

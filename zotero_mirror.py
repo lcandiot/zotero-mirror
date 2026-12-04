@@ -12,6 +12,8 @@ stale files, and --prune --yes to actually remove them.
 from __future__ import annotations
 
 import argparse
+import os
+import plistlib
 import shutil
 import sqlite3
 import subprocess
@@ -21,6 +23,8 @@ from collections import defaultdict
 from pathlib import Path
 
 UNFILED = "_Unfiled"
+LABEL = "zotero-mirror"
+PROFILES = Path.home() / "Library" / "Application Support" / "Zotero" / "Profiles"
 
 # Zotero linkMode: 0 = imported_file, 1 = imported_url. 2 = linked_file (no
 # copy in storage/), 3 = linked_url (not a file at all). We only mirror stored.
@@ -119,9 +123,8 @@ def fetch_collections(con: sqlite3.Connection, lib: int) -> dict[int, list[str]]
     return by_item
 
 
-def plan(pdfs, collections, dest: Path) -> dict[Path, tuple[Path, str]]:
+def plan(pdfs, collections, dest: Path, storage: Path) -> dict[Path, tuple[Path, str]]:
     """Build destination -> (source, key). Disambiguates filename collisions."""
-    storage = Path.home() / "Zotero" / "storage"
     mapping: dict[Path, tuple[Path, str]] = {}
 
     for key, filename, owner in pdfs:
@@ -171,22 +174,71 @@ def notify(msg: str) -> None:
     )
 
 
+def install(args) -> int:
+    """Install a LaunchAgent that runs this script with the given locations."""
+    if sys.platform != "darwin":
+        sys.exit("error: --install needs macOS (launchd)")
+    # The most recently used profile is the one Zotero touches on start/quit.
+    profiles = sorted(PROFILES.glob("*/prefs.js"), key=lambda p: p.stat().st_mtime)
+    if not profiles:
+        sys.exit(f"error: no Zotero profile in {PROFILES}; start Zotero once first")
+    agent = Path.home() / "Library" / "LaunchAgents" / f"{LABEL}.plist"
+    log = Path.home() / "Library" / "Logs" / "zotero-mirror.log"
+    job = {
+        "Label": LABEL,
+        "ProgramArguments": [
+            sys.executable,
+            str(Path(__file__).resolve()),
+            "--dest", str(args.dest.expanduser().resolve()),
+            "--zotero-data", str(args.zotero_data.expanduser().resolve()),
+        ],
+        # 02:00 daily. If the Mac is asleep, launchd runs it on wake (cron skips).
+        "StartCalendarInterval": {"Hour": 2, "Minute": 0},
+        # Zotero touches .parentlock when it starts and when it quits; the quit
+        # edge is the useful one, since new PDFs are settled on disk by then.
+        "WatchPaths": [str(profiles[-1].parent / ".parentlock")],
+        # kqueue reports one change several times; coalesce the bursts.
+        "ThrottleInterval": 30,
+        # Run once right away, so a fresh install gives feedback immediately.
+        "RunAtLoad": True,
+        "StandardOutPath": str(log),
+        "StandardErrorPath": str(log),
+    }
+    agent.parent.mkdir(parents=True, exist_ok=True)
+    with agent.open("wb") as f:
+        plistlib.dump(job, f)
+    domain = f"gui/{os.getuid()}"
+    # Replace an earlier install; fails harmlessly when there is none.
+    subprocess.run(["launchctl", "bootout", f"{domain}/{LABEL}"], capture_output=True)
+    subprocess.run(["launchctl", "bootstrap", domain, str(agent)], check=True)
+    print(f"installed {agent}\nmirroring to {job['ProgramArguments'][3]}; "
+          f"log: {log}")
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument(
         "--dest",
         type=Path,
-        default=Path.home() / "Documents" / "Science" / "Literature",
+        default=Path.home() / "Documents" / "Zotero PDFs",
     )
     ap.add_argument("--zotero-data", type=Path, default=Path.home() / "Zotero")
     ap.add_argument("--dry-run", action="store_true", help="show what would happen")
     ap.add_argument("--prune", action="store_true", help="report stale PDFs in dest")
     ap.add_argument("--yes", action="store_true", help="with --prune, delete them")
+    ap.add_argument(
+        "--install",
+        action="store_true",
+        help="run in the background with these --dest/--zotero-data (macOS)",
+    )
     args = ap.parse_args()
 
     live_db = args.zotero_data / "zotero.sqlite"
     if not live_db.exists():
         sys.exit(f"error: no Zotero database at {live_db}")
+    if args.install:
+        return install(args)
 
     with tempfile.TemporaryDirectory() as tmp:
         snap = snapshot_db(live_db, Path(tmp))
@@ -198,7 +250,7 @@ def main() -> int:
         finally:
             con.close()
 
-    mapping = plan(pdfs, collections, args.dest)
+    mapping = plan(pdfs, collections, args.dest, args.zotero_data / "storage")
 
     copied = skipped = missing = 0
     for dst, (src, _key) in sorted(mapping.items()):
