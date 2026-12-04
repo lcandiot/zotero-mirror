@@ -9,7 +9,7 @@
     <key>ProgramArguments</key>
     <array>
         <string>/usr/bin/python3</string>
-        <string>/Users/lcandiot/Developer/Utilities/Zotero/zotero_mirror.py</string>
+        <string>/Users/lcandiot/Developer/zotero-mirror/zotero_mirror.py</string>
     </array>
 
     <!-- 02:00 daily. If the Mac is asleep, launchd runs this on next wake
@@ -28,15 +28,16 @@
          by then any newly downloaded PDFs are settled on disk. -->
     <key>WatchPaths</key>
     <array>
-        <string>/Users/lcandiot/Library/Application Support/Zotero/Profiles/5hri063j.default/.parentlock</string>
+        <string>/Users/lcandiot/Library/Application Support/Zotero/Profiles/ovo26vrv.default/.parentlock</string>
     </array>
 
     <!-- kqueue reports a change more than once per event; coalesce the bursts. -->
     <key>ThrottleInterval</key>
     <integer>30</integer>
 
+    <!-- Run once on install, so a fresh setup gets a notification right away. -->
     <key>RunAtLoad</key>
-    <false/>
+    <true/>
 
     <key>StandardOutPath</key>
     <string>/Users/lcandiot/Library/Logs/zotero-mirror.log</string>

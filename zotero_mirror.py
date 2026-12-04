@@ -12,7 +12,6 @@ stale files, and --prune --yes to actually remove them.
 from __future__ import annotations
 
 import argparse
-import os
 import shutil
 import sqlite3
 import subprocess
@@ -158,6 +157,20 @@ def copy(src: Path, dst: Path) -> None:
         shutil.copy2(src, dst)
 
 
+def notify(msg: str) -> None:
+    """Show a macOS notification; launchd runs are otherwise invisible."""
+    if sys.platform != "darwin":
+        return
+    # Pass the text as argv so quotes in it can't break the AppleScript.
+    subprocess.run(
+        ["osascript", "-e", "on run argv", "-e",
+         'display notification (item 1 of argv) with title "Zotero mirror"',
+         "-e", "end run", msg],
+        check=False,
+        capture_output=True,
+    )
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument(
@@ -206,6 +219,8 @@ def main() -> int:
         f"\n{len(pdfs)} PDFs in My Library -> {len(mapping)} destinations\n"
         f"copied {copied}, up-to-date {skipped}, missing from storage {missing}"
     )
+    if copied and not args.dry_run:  # quiet otherwise; missing PDFs persist run to run
+        notify(f"Copied {copied} PDFs, {skipped} up to date, {missing} missing")
 
     if args.prune:
         expected = set(mapping)
@@ -228,4 +243,12 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    try:
+        raise SystemExit(main())
+    except SystemExit as e:
+        if isinstance(e.code, str):  # sys.exit("error: ...") paths
+            notify(e.code)
+        raise
+    except Exception as e:
+        notify(f"Failed: {e}")
+        raise

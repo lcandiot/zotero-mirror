@@ -44,7 +44,7 @@ launchctl bootstrap gui/$UID ~/Library/LaunchAgents/com.lcandiot.zotero-mirror.p
 Logs land in `~/Library/Logs/zotero-mirror.log`.
 
 The plist hardcodes absolute paths, including the Zotero profile directory name
-(`5hri063j.default`). If you create a new Zotero profile, update the `WatchPaths`
+(`ovo26vrv.default`). If you create a new Zotero profile, update the `WatchPaths`
 entry — otherwise the watch silently stops firing and only the 02:00 run remains.
 
 ## How it works
